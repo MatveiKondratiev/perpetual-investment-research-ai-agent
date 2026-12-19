@@ -14,5 +14,9 @@ The project is currently in the technical-design stage. Implementation, orchestr
 - `ПРОДУКТОВАЯ ПРОРАБОТКА.md` — user scenario and card contract.
 - `ОБЗОР, РЕТРОСПЕКТИВА И ПЛАНИРОВАНИЕ.md` — sprint history and plan.
 - `БЭКЛОГ.md` — current project board.
+- `ТЕХНИЧЕСКОЕ ПРОЕКТИРОВАНИЕ.md` — state model, durable workflow guarantees, API, and test plan.
+- `РЕШЕНИЕ ПО ОРКЕСТРАТОРУ.md` — the recommendation for the workflow engine.
+- `РЕЕСТР РЕШЕНИЙ.md` — accepted decisions, recommendations, and open questions.
+- `ПЛАН РЕАЛИЗАЦИИ.md` — implementation sequence after the orchestrator is approved.
 
 Local source documents and personal investment data are excluded from Git.
