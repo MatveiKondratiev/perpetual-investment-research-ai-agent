@@ -18,5 +18,7 @@ The project is currently in the technical-design stage. Implementation, orchestr
 - `РЕШЕНИЕ ПО ОРКЕСТРАТОРУ.md` — the recommendation for the workflow engine.
 - `РЕЕСТР РЕШЕНИЙ.md` — accepted decisions, recommendations, and open questions.
 - `ПЛАН РЕАЛИЗАЦИИ.md` — implementation sequence after the orchestrator is approved.
+- `КАРТА СООТВЕТСТВИЯ ЗАДАНИЮ.md` — requirement-to-experiment traceability for the course rubric.
+- `СПЕЦИФИКАЦИЯ ЭКСПЕРИМЕНТОВ.md` — reproducible recovery and fairness/load experiment plan.
 
 Local source documents and personal investment data are excluded from Git.
