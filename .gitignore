@@ -1,0 +1,25 @@
+# Local environments and tools
+.venv/
+.tools/
+tmp/
+
+# Local source examples and personal investment data
+DATA EXAMPLES/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Logs and editor files
+*.log
+.vscode/
+.idea/

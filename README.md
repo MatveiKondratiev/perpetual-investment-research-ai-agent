@@ -1,0 +1,18 @@
+# Perpetual Investment Research AI Agent
+
+Course project for MLOps: a long-running AI workflow that prepares source-grounded research cards for Russian public companies.
+
+## Current scope
+
+The first version receives an annual report and IFRS statements for one company, extracts evidence, prepares a draft card, waits for a human decision, and records the approved version. The user remains responsible for any investment decision.
+
+The project is currently in the technical-design stage. Implementation, orchestration, recovery, observability, and load experiments will be added after the architecture is fixed.
+
+## Repository map
+
+- `ПАСПОРТ ПРОЕКТА.md` — product purpose, scope, and decisions.
+- `ПРОДУКТОВАЯ ПРОРАБОТКА.md` — user scenario and card contract.
+- `ОБЗОР, РЕТРОСПЕКТИВА И ПЛАНИРОВАНИЕ.md` — sprint history and plan.
+- `БЭКЛОГ.md` — current project board.
+
+Local source documents and personal investment data are excluded from Git.
