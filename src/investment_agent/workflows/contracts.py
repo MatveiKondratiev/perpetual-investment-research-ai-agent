@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from investment_agent.domain.jobs import JobStatus
 from investment_agent.domain.documents import DocumentKind, SourceDocument
+from investment_agent.domain.jobs import JobStatus
 
 
 class AgentAction(StrEnum):
@@ -64,7 +64,25 @@ class WorkflowEvent:
     event_type: WorkflowEventType
     comment: str | None = None
     approval_id: str | None = None
-    material_name: str | None = None
+    material: SourceDocument | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AdmissionWorkflowInput:
+    """Fixed policy and limits for the singleton durable scheduler."""
+
+    policy: str
+    global_limit: int
+    tenant_limit: int
+    queue_limit: int
+
+
+@dataclass(frozen=True, slots=True)
+class PermitDecision:
+    """A scheduler answer delivered back to one research workflow."""
+
+    request_id: str
+    state: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +104,7 @@ class WorkflowSnapshot:
     status: JobStatus
     phase: str | None
     awaiting: str | None
+    approval_id: str | None
     draft_version: int
     late_event_ids: tuple[str, ...] = field(default_factory=tuple)
 

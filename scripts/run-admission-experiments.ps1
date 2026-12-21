@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDir = 'artifacts/admission',
+    [string]$OutputDir = 'results/admission',
     [int[]]$Seeds = @(101, 202, 303)
 )
 

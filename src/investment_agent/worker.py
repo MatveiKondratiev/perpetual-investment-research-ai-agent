@@ -6,6 +6,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 from temporalio.client import Client
+from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.worker import Worker
 
 from investment_agent.config import Settings
@@ -17,6 +18,8 @@ from investment_agent.workflows.activities import (
     register_publication,
 )
 from investment_agent.workflows.research import ResearchWorkflow
+from investment_agent.workflows.admission import ADMISSION_WORKFLOW_ID, AdmissionWorkflow
+from investment_agent.workflows.contracts import AdmissionWorkflowInput
 
 
 async def run_worker() -> None:
@@ -26,15 +29,33 @@ async def run_worker() -> None:
         settings.temporal_address,
         namespace=settings.temporal_namespace,
     )
-    # PDF/OCR and HTTP Activities will block; the executor keeps them out of
-    # Temporal's asyncio event loop. The later AdmissionController limits which
-    # jobs may use these three physical slots.
+    try:
+        await client.start_workflow(
+            AdmissionWorkflow.run,
+            AdmissionWorkflowInput(
+                policy=settings.admission_policy,
+                global_limit=settings.admission_global_limit,
+                tenant_limit=settings.admission_tenant_limit,
+                queue_limit=settings.admission_queue_limit,
+            ),
+            id=ADMISSION_WORKFLOW_ID,
+            task_queue=settings.temporal_task_queue,
+        )
+    except WorkflowAlreadyStartedError:
+        pass
+    # PDF/OCR and HTTP Activities block. The durable AdmissionWorkflow grants
+    # at most three permits; the executor enforces the same physical ceiling.
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="research-activity") as executor:
         worker = Worker(
             client,
             task_queue=settings.temporal_task_queue,
-            workflows=[ResearchWorkflow],
-            activities=[extract_source_evidence, assess_evidence, generate_draft, register_publication],
+            workflows=[ResearchWorkflow, AdmissionWorkflow],
+            activities=[
+                extract_source_evidence,
+                assess_evidence,
+                generate_draft,
+                register_publication,
+            ],
             activity_executor=executor,
             max_concurrent_activities=3,
         )

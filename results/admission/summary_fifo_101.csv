@@ -1,0 +1,7 @@
+policy,seed,tenant_id,job_class,n,waiting_p50_ms,waiting_p95_ms,max_wait_ms,throughput_per_second
+FIFO,101,tenant-a,long,24,57000,126000,128000,0.5207
+FIFO,101,tenant-a,short,24,67000,125000,136000,0.5207
+FIFO,101,tenant-b,long,10,62000,114000,114000,0.5207
+FIFO,101,tenant-b,short,10,22000,122000,122000,0.5207
+FIFO,101,tenant-c,long,10,20000,108000,108000,0.5207
+FIFO,101,tenant-c,short,10,21000,123000,123000,0.5207

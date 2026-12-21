@@ -64,9 +64,10 @@ class TemporalWorkflowLauncher:
                     company_name=job.company_name,
                     research_question=job.research_question,
                     deadline_at=job.deadline_at.isoformat(),
-                    # BUILD-05 replaces this simulation input with the evidence
-                    # assessment assembled from the uploaded PDF collection.
-                    initial_action=AgentAction.CREATE_DRAFT,
+                    # This only affects deterministic offline demonstrations.
+                    # In ordinary mode the Activity asks Qwen whenever it has
+                    # extracted evidence.
+                    initial_action=AgentAction(self._settings.simulated_initial_action),
                     materials=job.materials,
                 ),
                 id=job.workflow_id,

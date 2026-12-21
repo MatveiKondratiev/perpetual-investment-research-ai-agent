@@ -1,0 +1,4 @@
+scenario,observed,expected,passed
+overload,active=1; queued=5; rejected=4,active=1; queued=5; rejected=4,True
+per_tenant_limit,"tenant-a=GRANTED,GRANTED,QUEUED; tenant-b=GRANTED","tenant-a=GRANTED,GRANTED,QUEUED; tenant-b=GRANTED",True
+waiting_releases_slot,next_granted=waiting-b,next_granted=waiting-b,True

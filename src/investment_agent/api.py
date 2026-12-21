@@ -28,7 +28,7 @@ from investment_agent.workflows.client import (
     WorkflowLauncher,
     WorkflowStartError,
 )
-from investment_agent.workflows.contracts import WorkflowEvent
+from investment_agent.workflows.contracts import WorkflowEvent, WorkflowEventType
 
 settings = Settings.from_env()
 
@@ -36,6 +36,7 @@ TERMINAL_JOB_STATUSES = {
     JobStatus.SUCCEEDED,
     JobStatus.REJECTED,
     JobStatus.FAILED,
+    JobStatus.REJECTED_OVERLOAD,
     JobStatus.CANCELLED,
     JobStatus.TIMED_OUT,
 }
@@ -145,6 +146,7 @@ def create_app(
                 status=snapshot.status,
                 phase=snapshot.phase,
                 awaiting=snapshot.awaiting,
+                approval_id=snapshot.approval_id,
             )
         return JobResponse.from_domain(job)
 
@@ -186,7 +188,7 @@ def create_app(
                     event_type=payload.event_type,
                     comment=payload.comment,
                     approval_id=payload.approval_id,
-                    material_name=payload.material_name,
+                    material=payload.material.to_domain() if payload.material is not None else None,
                 ),
             )
         except WorkflowStartError as error:
@@ -201,6 +203,26 @@ def create_app(
                 detail="Workflow event was not delivered; retry with the same Event-Id.",
             ) from error
         return {"job_id": job_id, "event_id": event_id, "status": "accepted"}
+
+    @app.post(
+        "/jobs/{job_id}/cancel",
+        status_code=status.HTTP_202_ACCEPTED,
+        tags=["jobs"],
+    )
+    async def cancel_job(
+        job_id: str,
+        event_id: Annotated[
+            str,
+            Header(alias="Event-Id", min_length=1, max_length=200),
+        ],
+    ) -> dict[str, str]:
+        """Expose cancellation as a named operation using the event contract."""
+
+        return await submit_job_event(
+            job_id=job_id,
+            payload=SubmitJobEventRequest(event_type=WorkflowEventType.CANCEL_REQUESTED),
+            event_id=event_id,
+        )
 
     @app.get("/jobs/{job_id}/draft", response_model=DraftCardResponse, tags=["jobs"])
     async def get_draft(job_id: str) -> DraftCardResponse:

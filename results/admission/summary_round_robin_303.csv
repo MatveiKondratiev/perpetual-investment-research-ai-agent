@@ -1,0 +1,7 @@
+policy,seed,tenant_id,job_class,n,waiting_p50_ms,waiting_p95_ms,max_wait_ms,throughput_per_second
+ROUND_ROBIN,303,tenant-a,long,24,76000,140000,148000,0.4656
+ROUND_ROBIN,303,tenant-a,short,24,123500,150000,151000,0.4656
+ROUND_ROBIN,303,tenant-b,long,10,20500,82000,82000,0.4656
+ROUND_ROBIN,303,tenant-b,short,10,45500,70000,70000,0.4656
+ROUND_ROBIN,303,tenant-c,long,10,42500,87000,87000,0.4656
+ROUND_ROBIN,303,tenant-c,short,10,29000,71000,71000,0.4656

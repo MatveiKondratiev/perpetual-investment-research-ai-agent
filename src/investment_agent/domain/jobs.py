@@ -21,6 +21,7 @@ class JobStatus(StrEnum):
     SUCCEEDED = "SUCCEEDED"
     REJECTED = "REJECTED"
     FAILED = "FAILED"
+    REJECTED_OVERLOAD = "REJECTED_OVERLOAD"
     CANCELLED = "CANCELLED"
     TIMED_OUT = "TIMED_OUT"
 
@@ -41,4 +42,5 @@ class Job:
     materials: tuple[SourceDocument, ...] = ()
     phase: str | None = None
     awaiting: str | None = None
+    approval_id: str | None = None
 

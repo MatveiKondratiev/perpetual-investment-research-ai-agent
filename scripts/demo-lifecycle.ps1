@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -16,7 +17,7 @@ $createHeaders = @{ 'Idempotency-Key' = "demo-hh-annual-$runId" }
 $payload = @{
     tenant_id = 'demo-investor-a'
     company_name = 'HeadHunter'
-    research_question = 'What evidence supports or weakens the company business thesis?'
+    research_question = $researchQuestion
     deadline_at = $deadline
     priority = 10
 } | ConvertTo-Json
@@ -40,7 +41,7 @@ if ($job.status -ne 'WAITING_EVENT' -or $job.awaiting -ne 'approval') {
 }
 
 $eventHeaders = @{ 'Event-Id' = "demo-hh-approval-$runId" }
-$approval = @{ event_type = 'APPROVED'; approval_id = "demo-owner-approval-$runId" } | ConvertTo-Json
+$approval = @{ event_type = 'APPROVED'; approval_id = $job.approval_id } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs/$($job.job_id)/events" -Headers $eventHeaders `
     -ContentType 'application/json' -Body $approval | Out-Null
 

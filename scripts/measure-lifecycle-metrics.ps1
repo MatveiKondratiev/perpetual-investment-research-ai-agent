@@ -1,12 +1,14 @@
 param(
     [string]$ApiBaseUrl = 'http://localhost:8000',
     [int]$Samples = 10,
-    [int]$WaitSeconds = 35
+    [int]$WaitSeconds = 35,
+    [string]$OutputDir = 'results/lifecycle'
 )
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
 $metricRows = @()
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -31,7 +33,7 @@ function New-DemoJob {
     $payload = @{
         tenant_id = 'metrics-demo'
         company_name = "Metrics $Name"
-        research_question = 'Measure the event-driven lifecycle timing of this deterministic test job.'
+        research_question = $researchQuestion
         deadline_at = (Get-Date).ToUniversalTime().AddMinutes(10).ToString('o')
         priority = 10
     } | ConvertTo-Json
@@ -50,7 +52,7 @@ function Percentile {
 
 try {
     $env:SIMULATED_DRAFT_DELAY_SECONDS = '0'
-    docker compose --env-file .env up --build -d --force-recreate worker api registry
+    docker compose --progress quiet --env-file .env up --build -d --force-recreate worker api registry
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose did not start the lifecycle metrics stand.' }
     for ($attempt = 1; $attempt -le $WaitSeconds; $attempt++) {
         try {
@@ -65,8 +67,8 @@ try {
 
     for ($index = 1; $index -le $Samples; $index++) {
         $job = New-DemoJob -Name "approval-$index"
-        Wait-ForJob -JobId $job.job_id -Expected 'WAITING_EVENT' | Out-Null
-        $body = @{ event_type = 'APPROVED'; approval_id = "metrics-approval-$index-$runId" } | ConvertTo-Json
+        $job = Wait-ForJob -JobId $job.job_id -Expected 'WAITING_EVENT'
+        $body = @{ event_type = 'APPROVED'; approval_id = $job.approval_id } | ConvertTo-Json
         $timer = [Diagnostics.Stopwatch]::StartNew()
         Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs/$($job.job_id)/events" `
             -Headers @{ 'Event-Id' = "metrics-approval-$index-$runId" } `
@@ -78,7 +80,7 @@ try {
 
     # Cancellation during a running step stops the route at the next Activity boundary.
     $env:SIMULATED_DRAFT_DELAY_SECONDS = '5'
-    docker compose --env-file .env up --build -d --force-recreate worker | Out-Null
+    docker compose --progress quiet --env-file .env up --build -d --force-recreate worker | Out-Null
     $cancelled = New-DemoJob -Name 'cancel-running'
     Wait-ForJob -JobId $cancelled.job_id -Expected 'RUNNING' -ExpectedPhase 'GENERATE_DRAFT' | Out-Null
     $cancelBody = @{ event_type = 'CANCEL_REQUESTED' } | ConvertTo-Json
@@ -90,8 +92,8 @@ try {
     $timer.Stop()
     $metricRows += [pscustomobject]@{ scenario = 'cancel_running_to_cancelled'; sample = 1; latency_ms = $timer.ElapsedMilliseconds }
 
-    New-Item -ItemType Directory -Force -Path 'artifacts\lifecycle' | Out-Null
-    $metricRows | Export-Csv -NoTypeInformation -Encoding utf8 'artifacts\lifecycle\event_latency.csv'
+    New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+    $metricRows | Export-Csv -NoTypeInformation -Encoding utf8 (Join-Path $OutputDir 'event_latency.csv')
     $approvalValues = [double[]]($metricRows | Where-Object scenario -eq 'approval_to_succeeded' | ForEach-Object latency_ms)
     $p50 = [math]::Round((Percentile -Values $approvalValues -Percent 0.5))
     $p95 = [math]::Round((Percentile -Values $approvalValues -Percent 0.95))
@@ -102,5 +104,5 @@ try {
 }
 finally {
     $env:SIMULATED_DRAFT_DELAY_SECONDS = '0'
-    docker compose --env-file .env up --build -d --force-recreate worker | Out-Null
+    docker compose --progress quiet --env-file .env up --build -d --force-recreate worker | Out-Null
 }

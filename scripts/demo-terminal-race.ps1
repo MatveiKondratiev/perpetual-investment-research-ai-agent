@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -38,14 +39,14 @@ for ($attempt = 1; $attempt -le $WaitSeconds; $attempt++) {
 $payload = @{
     tenant_id = 'race-demo'
     company_name = 'Terminal race demo'
-    research_question = 'Does one terminal decision remain stable when two decisions arrive together?'
+    research_question = $researchQuestion
     deadline_at = (Get-Date).ToUniversalTime().AddMinutes(10).ToString('o')
     priority = 10
 } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs" `
     -Headers @{ 'Idempotency-Key' = "terminal-race-$runId" } `
     -ContentType 'application/json' -Body $payload
-Wait-ForStatus -JobId $job.job_id -Expected 'WAITING_EVENT' | Out-Null
+$job = Wait-ForStatus -JobId $job.job_id -Expected 'WAITING_EVENT'
 
 $raceRequest = {
     param($Uri, $EventId, $Body)
@@ -58,7 +59,7 @@ $raceRequest = {
     }
 }
 $eventUri = "$ApiBaseUrl/jobs/$($job.job_id)/events"
-$approvalBody = @{ event_type = 'APPROVED'; approval_id = "race-approval-$runId" } | ConvertTo-Json
+$approvalBody = @{ event_type = 'APPROVED'; approval_id = $job.approval_id } | ConvertTo-Json
 $cancelBody = @{ event_type = 'CANCEL_REQUESTED' } | ConvertTo-Json
 $approvalCall = Start-Job -ScriptBlock $raceRequest -ArgumentList $eventUri, "race-approval-$runId", $approvalBody
 $cancelCall = Start-Job -ScriptBlock $raceRequest -ArgumentList $eventUri, "race-cancel-$runId", $cancelBody

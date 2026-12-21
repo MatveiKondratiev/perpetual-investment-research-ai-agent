@@ -1,10 +1,13 @@
 param(
     [string]$ApiBaseUrl = 'http://localhost:8000',
-    [int]$WaitSeconds = 55
+    [int]$WaitSeconds = 55,
+    [string]$OutputDir = 'results/recovery'
 )
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$metricRows = @()
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -34,7 +37,7 @@ function New-DemoJob {
     $payload = @{
         tenant_id = 'recovery-demo'
         company_name = "Recovery $Name"
-        research_question = 'Does the durable workflow resume after its worker restarts?'
+        research_question = $researchQuestion
         deadline_at = (Get-Date).ToUniversalTime().AddMinutes(10).ToString('o')
         priority = 10
     } | ConvertTo-Json
@@ -44,8 +47,8 @@ function New-DemoJob {
 }
 
 function Approve-Job {
-    param([string]$JobId, [string]$Name)
-    $payload = @{ event_type = 'APPROVED'; approval_id = "recovery-$Name-$runId" } | ConvertTo-Json
+    param([string]$JobId, [string]$ApprovalId, [string]$Name)
+    $payload = @{ event_type = 'APPROVED'; approval_id = $ApprovalId } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs/$JobId/events" `
         -Headers @{ 'Event-Id' = "recovery-$Name-$runId" } `
         -ContentType 'application/json' -Body $payload | Out-Null
@@ -75,13 +78,19 @@ try {
     }
 
     $waiting = New-DemoJob -Name 'waiting'
-    Wait-ForJob -JobId $waiting.job_id -ExpectedStatus 'WAITING_EVENT' | Out-Null
+    $waiting = Wait-ForJob -JobId $waiting.job_id -ExpectedStatus 'WAITING_EVENT'
     docker compose kill worker
     if ($LASTEXITCODE -ne 0) { throw 'Worker was not stopped.' }
-    Approve-Job -JobId $waiting.job_id -Name 'waiting'
+    Approve-Job -JobId $waiting.job_id -ApprovalId $waiting.approval_id -Name 'waiting'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
     docker compose start worker
     if ($LASTEXITCODE -ne 0) { throw 'Worker was not restarted.' }
     Wait-ForJob -JobId $waiting.job_id -ExpectedStatus 'SUCCEEDED' | Out-Null
+    $timer.Stop()
+    $metricRows += [pscustomobject]@{
+        scenario = 'restart_while_waiting_resume_ms'
+        latency_ms = $timer.ElapsedMilliseconds
+    }
     Write-Host 'Restart while waiting: approval survived and job SUCCEEDED'
 
     # Case B: the worker is killed during a deliberately slow draft Activity.
@@ -90,13 +99,22 @@ try {
     Wait-ForJob -JobId $active.job_id -ExpectedStatus 'RUNNING' -ExpectedPhase 'GENERATE_DRAFT' | Out-Null
     docker compose kill worker
     if ($LASTEXITCODE -ne 0) { throw 'Worker was not killed during the draft step.' }
+    $timer = [Diagnostics.Stopwatch]::StartNew()
     docker compose start worker
     if ($LASTEXITCODE -ne 0) { throw 'Worker was not restarted after the draft interruption.' }
-    Wait-ForJob -JobId $active.job_id -ExpectedStatus 'WAITING_EVENT' | Out-Null
-    Approve-Job -JobId $active.job_id -Name 'during-draft'
+    $active = Wait-ForJob -JobId $active.job_id -ExpectedStatus 'WAITING_EVENT'
+    $timer.Stop()
+    $metricRows += [pscustomobject]@{
+        scenario = 'restart_during_activity_resume_ms'
+        latency_ms = $timer.ElapsedMilliseconds
+    }
+    Approve-Job -JobId $active.job_id -ApprovalId $active.approval_id -Name 'during-draft'
     Wait-ForJob -JobId $active.job_id -ExpectedStatus 'SUCCEEDED' | Out-Null
     Write-Host 'Restart during draft: Temporal retried the interrupted step and job SUCCEEDED'
 
+    New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+    $metricRows | Export-Csv -NoTypeInformation -Encoding utf8 (Join-Path $OutputDir 'restart_latency.csv')
+    Write-Host "Recovery metrics saved to $OutputDir\\restart_latency.csv"
     Write-Host 'Worker-restart recovery demo completed.'
 }
 finally {

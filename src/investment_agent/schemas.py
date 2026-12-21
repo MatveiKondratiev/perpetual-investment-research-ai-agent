@@ -76,6 +76,7 @@ class JobResponse(BaseModel):
     status: JobStatus
     phase: str | None
     awaiting: str | None
+    approval_id: str | None
     workflow_id: str
     created_at: datetime
     materials: list[SourceDocumentRequest]
@@ -91,6 +92,7 @@ class JobResponse(BaseModel):
             status=job.status,
             phase=job.phase,
             awaiting=job.awaiting,
+            approval_id=job.approval_id,
             workflow_id=job.workflow_id,
             created_at=job.created_at,
             materials=[
@@ -112,7 +114,7 @@ class SubmitJobEventRequest(BaseModel):
     event_type: WorkflowEventType
     comment: str | None = Field(default=None, max_length=2_000)
     approval_id: str | None = Field(default=None, max_length=200)
-    material_name: str | None = Field(default=None, max_length=500)
+    material: SourceDocumentRequest | None = None
 
 
 class DraftCardResponse(BaseModel):

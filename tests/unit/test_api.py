@@ -44,7 +44,10 @@ def request_payload() -> dict[str, object]:
     return {
         "tenant_id": "demo-investor-a",
         "company_name": "HeadHunter",
-        "research_question": "Что подтверждает или ослабляет тезис по бизнесу компании?",
+        "research_question": (
+            "Что в представленных материалах подтверждает, ослабляет или меняет "
+            "инвестиционный тезис компании?"
+        ),
         "deadline_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
         "priority": 10,
     }
@@ -173,6 +176,7 @@ def test_job_status_reads_a_live_workflow_snapshot_when_available() -> None:
         status=JobStatus.WAITING_EVENT,
         phase=None,
         awaiting="approval",
+        approval_id="approval:example:1",
         draft_version=1,
     )
 
@@ -180,6 +184,7 @@ def test_job_status_reads_a_live_workflow_snapshot_when_available() -> None:
 
     assert read.json()["status"] == "WAITING_EVENT"
     assert read.json()["awaiting"] == "approval"
+    assert read.json()["approval_id"] == "approval:example:1"
 
 
 def test_approval_is_forwarded_with_its_stable_external_event_id() -> None:
@@ -241,6 +246,24 @@ def test_event_for_unknown_job_is_rejected() -> None:
     assert response.status_code == 404
 
 
+def test_named_cancel_operation_forwards_a_cancel_event() -> None:
+    launcher = FakeWorkflowLauncher()
+    client = make_client(launcher)
+    created = client.post(
+        "/jobs",
+        json=request_payload(),
+        headers={"Idempotency-Key": "named-cancel"},
+    )
+
+    response = client.post(
+        f"/jobs/{created.json()['job_id']}/cancel",
+        headers={"Event-Id": "evt-named-cancel"},
+    )
+
+    assert response.status_code == 202
+    assert launcher.events[0][1].event_type.value == "CANCEL_REQUESTED"
+
+
 def test_late_event_for_a_terminal_workflow_is_ignored_without_resignal() -> None:
     launcher = FakeWorkflowLauncher()
     client = make_client(launcher)
@@ -255,6 +278,7 @@ def test_late_event_for_a_terminal_workflow_is_ignored_without_resignal() -> Non
         status=JobStatus.CANCELLED,
         phase=None,
         awaiting=None,
+        approval_id=None,
         draft_version=1,
     )
 
@@ -277,6 +301,7 @@ def test_event_that_loses_a_terminal_race_is_reported_as_ignored() -> None:
                 status=JobStatus.CANCELLED,
                 phase=None,
                 awaiting=None,
+                approval_id=None,
                 draft_version=1,
             )
             raise WorkflowStartError("workflow completed while signalling")
@@ -319,3 +344,17 @@ def test_concurrent_retries_create_one_logical_job() -> None:
     first_id, second_id = asyncio.run(create_twice())
 
     assert first_id == second_id
+
+
+def test_question_is_saved_as_context_for_the_controlled_agent() -> None:
+    launcher = FakeWorkflowLauncher()
+    client = make_client(launcher)
+
+    response = client.post(
+        "/jobs",
+        json={**request_payload(), "research_question": "Сколько весит Солнце?"},
+        headers={"Idempotency-Key": "outside-scope"},
+    )
+
+    assert response.status_code == 202
+    assert launcher.started_job_ids

@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -37,7 +38,7 @@ function New-DemoJob {
     $payload = @{
         tenant_id = 'lifecycle-demo'
         company_name = "Lifecycle $Name"
-        research_question = 'Does the durable workflow preserve the expected human decision state?'
+        research_question = $researchQuestion
         deadline_at = $deadline
         priority = 10
     } | ConvertTo-Json
@@ -77,9 +78,9 @@ for ($attempt = 1; $attempt -le $WaitSeconds; $attempt++) {
 
 # 1. Ordinary approval publishes the final card.
 $approved = New-DemoJob -Name 'approval'
-Wait-ForStatus -JobId $approved.job_id -Expected 'WAITING_EVENT' | Out-Null
+$approved = Wait-ForStatus -JobId $approved.job_id -Expected 'WAITING_EVENT'
 $approvalEventId = "approval-$runId"
-Send-Event -JobId $approved.job_id -EventType 'APPROVED' -EventId $approvalEventId -ApprovalId "owner-$runId"
+Send-Event -JobId $approved.job_id -EventType 'APPROVED' -EventId $approvalEventId -ApprovalId $approved.approval_id
 Wait-ForStatus -JobId $approved.job_id -Expected 'SUCCEEDED' | Out-Null
 Write-Host 'Approval: SUCCEEDED'
 

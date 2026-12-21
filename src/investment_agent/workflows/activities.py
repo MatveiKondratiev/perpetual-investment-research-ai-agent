@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 from investment_agent.config import Settings
 from investment_agent.domain.documents import DocumentKind
@@ -23,8 +24,9 @@ from investment_agent.services.publication_registry import (
     PublicationRegistrySettings,
 )
 from investment_agent.sources.collection import SourceCollection
+from investment_agent.sources.collection import SourceCollectionError
 from investment_agent.sources.evidence import SourceEvidenceExtractor
-from investment_agent.sources.pdf_extraction import PdfTextExtractor
+from investment_agent.sources.pdf_extraction import PdfExtractionError, PdfTextExtractor
 from investment_agent.workflows.contracts import (
     AgentAction,
     AgentDecision,
@@ -56,10 +58,16 @@ def extract_source_evidence(workflow_input: ResearchWorkflowInput) -> tuple[Evid
     if not workflow_input.materials:
         return ()
     settings = Settings.from_env()
-    evidence = SourceEvidenceExtractor(
-        SourceCollection(Path(settings.source_root)),
-        PdfTextExtractor(),
-    ).extract(workflow_input.materials)
+    try:
+        evidence = SourceEvidenceExtractor(
+            SourceCollection(Path(settings.source_root)),
+            PdfTextExtractor(),
+        ).extract(workflow_input.materials)
+    except (PdfExtractionError, SourceCollectionError) as error:
+        # A missing, unreadable, or unsafe local PDF is not repaired by a
+        # retry. Temporal records this as a non-retryable Activity failure;
+        # network and registry failures still use the bounded retry policy.
+        raise ApplicationError(str(error), non_retryable=True) from error
     log_event(
         "source.evidence_extracted",
         job_id=workflow_input.job_id,
@@ -87,8 +95,9 @@ def assess_evidence(
     action = (
         workflow_input.action_after_material if material_was_submitted else workflow_input.initial_action
     )
+    settings = Settings.from_env()
     try:
-        if evidence:
+        if evidence and settings.agent_decision_mode != "simulator":
             action_decision = LlmEvidenceAssessor(QwenClient(QwenSettings.from_env())).assess(
                 workflow_input.company_name,
                 workflow_input.research_question,
@@ -176,8 +185,9 @@ def generate_draft(
         # A controlled interruption point for the recovery demo. Production
         # behavior stays unchanged because the default value is zero.
         time.sleep(delay)
+    settings = Settings.from_env()
     try:
-        if evidence:
+        if evidence and settings.agent_decision_mode != "simulator":
             return LlmCardGenerator(QwenClient(QwenSettings.from_env())).generate(
                 workflow_input.company_name,
                 workflow_input.research_question,

@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -38,15 +39,15 @@ for ($attempt = 1; $attempt -le $WaitSeconds; $attempt++) {
 $payload = @{
     tenant_id = 'trace-demo'
     company_name = 'Observability demo'
-    research_question = 'Can the operator reconstruct this workflow route from correlated structured events?'
+    research_question = $researchQuestion
     deadline_at = (Get-Date).ToUniversalTime().AddMinutes(10).ToString('o')
     priority = 10
 } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs" `
     -Headers @{ 'Idempotency-Key' = "trace-demo-$runId" } `
     -ContentType 'application/json' -Body $payload
-Wait-ForStatus -JobId $job.job_id -ExpectedStatus 'WAITING_EVENT' | Out-Null
-$approval = @{ event_type = 'APPROVED'; approval_id = "trace-owner-$runId" } | ConvertTo-Json
+$job = Wait-ForStatus -JobId $job.job_id -ExpectedStatus 'WAITING_EVENT'
+$approval = @{ event_type = 'APPROVED'; approval_id = $job.approval_id } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs/$($job.job_id)/events" `
     -Headers @{ 'Event-Id' = "trace-approval-$runId" } `
     -ContentType 'application/json' -Body $approval | Out-Null

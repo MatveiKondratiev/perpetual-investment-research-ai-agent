@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmssfff')
+$researchQuestion = 'What in the submitted materials confirms, weakens, or changes the company investment thesis?'
 
 function Get-JobStatus {
     param([string]$JobId)
@@ -41,16 +42,16 @@ try {
     $payload = @{
         tenant_id = 'retry-demo'
         company_name = 'Bounded retry demo'
-        research_question = 'Does an external transient failure stop after its configured retry budget?'
+        research_question = $researchQuestion
         deadline_at = (Get-Date).ToUniversalTime().AddMinutes(10).ToString('o')
         priority = 10
     } | ConvertTo-Json
     $job = Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs" `
         -Headers @{ 'Idempotency-Key' = "bounded-retry-$runId" } `
         -ContentType 'application/json' -Body $payload
-    Wait-ForStatus -JobId $job.job_id -ExpectedStatus 'WAITING_EVENT' | Out-Null
+    $job = Wait-ForStatus -JobId $job.job_id -ExpectedStatus 'WAITING_EVENT'
 
-    $approval = @{ event_type = 'APPROVED'; approval_id = "retry-demo-$runId" } | ConvertTo-Json
+    $approval = @{ event_type = 'APPROVED'; approval_id = $job.approval_id } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/jobs/$($job.job_id)/events" `
         -Headers @{ 'Event-Id' = "retry-demo-$runId" } `
         -ContentType 'application/json' -Body $approval | Out-Null
