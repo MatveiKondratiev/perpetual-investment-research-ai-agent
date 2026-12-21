@@ -5,6 +5,8 @@ tmp/
 
 # Local source examples and personal investment data
 DATA EXAMPLES/
+Карточки готовые/
+ТЕКУЩЕЕ ДЕЙСТВИЕ.md
 
 # Secrets and local configuration
 .env
@@ -18,6 +20,9 @@ __pycache__/
 .mypy_cache/
 .coverage
 htmlcov/
+build/
+*.egg-info/
+artifacts/
 
 # Logs and editor files
 *.log
