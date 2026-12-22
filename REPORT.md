@@ -37,6 +37,26 @@ Run unit tests and lint with:
 
 The latest local check completed with `61 passed` and no lint violations.
 
+### Delivery semantics and reproduction commands
+
+There is no separate message broker in this Temporal-based stack. Temporal
+persists Workflow commands, Signals, Activity task dispatch, retries, and
+timers in its event history. Activity execution is treated as *at least once*:
+an Activity can be run again after an uncertain failure. The application makes
+the resulting external publication idempotent with `publication_key` and
+makes incoming human events idempotent with `Event-Id`.
+
+The repository contains executable PowerShell scenarios, rather than manual
+instructions, for the required failures and load:
+
+```powershell
+.\scripts\demo-publication-retry.ps1   # lost acknowledgement / duplicate publication
+.\scripts\demo-worker-restart.ps1      # worker recovery
+.\scripts\demo-human-events.ps1        # approval, revision, rejection, cancel, deadline
+.\scripts\demo-bounded-retry.ps1       # retry budget
+.\scripts\run-admission-experiments.ps1 # FIFO vs round-robin load experiment
+```
+
 ## 3. State and durability
 
 | Data | Storage | Guarantee |
