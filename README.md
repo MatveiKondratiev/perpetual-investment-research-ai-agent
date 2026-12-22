@@ -219,6 +219,7 @@ and short/long jobs.
 - `КАРТА СООТВЕТСТВИЯ ЗАДАНИЮ.md` — requirement-to-experiment traceability for the course rubric.
 - `СПЕЦИФИКАЦИЯ ЭКСПЕРИМЕНТОВ.md` — reproducible recovery and fairness/load experiment plan.
 - `РЕЗУЛЬТАТЫ ПРОВЕРОК.md` — observed results and concise conclusions for the defense.
-- `ОТЧЁТ ПО ЗАДАНИЮ.md` — final report: guarantees, measurements, limitations, and answers required by the assignment.
+- `ОТЧЁТ ПО ЗАДАНИЮ.md` — Russian working version of the final report.
+- `REPORT.md` — final English report: guarantees, measurements, limitations, and answers required by the assignment.
 
 Local source documents and personal investment data are excluded from Git.

@@ -1,0 +1,3 @@
+﻿"scenario","latency_ms"
+"restart_while_waiting_resume_ms","5302"
+"restart_during_activity_resume_ms","42409"

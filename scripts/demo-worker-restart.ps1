@@ -57,14 +57,14 @@ function Approve-Job {
 function Start-WorkerWithDelay {
     param([int]$DelaySeconds)
     $env:SIMULATED_DRAFT_DELAY_SECONDS = "$DelaySeconds"
-    docker compose --env-file .env up --build -d --force-recreate worker
+    docker compose --progress quiet --env-file .env up -d --force-recreate worker
     if ($LASTEXITCODE -ne 0) { throw 'Worker did not start.' }
 }
 
 try {
     # Case A: a human event arrives while the worker is down.
     Start-WorkerWithDelay -DelaySeconds 0
-    docker compose --env-file .env up --build -d api registry temporal postgres
+    docker compose --progress quiet --env-file .env up -d api registry temporal postgres
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose did not start the recovery test stand.' }
     for ($attempt = 1; $attempt -le $WaitSeconds; $attempt++) {
         try {
@@ -120,5 +120,5 @@ try {
 finally {
     # Leave ordinary local runs without the artificial delay.
     $env:SIMULATED_DRAFT_DELAY_SECONDS = '0'
-    docker compose --env-file .env up --build -d --force-recreate worker | Out-Null
+    docker compose --progress quiet --env-file .env up -d --force-recreate worker | Out-Null
 }
